@@ -2,6 +2,9 @@ package iscot.server;
 
 import iscot.enums.Type;
 import iscot.events.Event;
+import iscot.enums.Areas;
+import iscot.events.order.HighLevelOrderEvent;
+import iscot.events.sensor.SensorEvent;
 import iscot.events.RegistrationEvent;
 import iscot.protocol.RegistrationResponse;
 
@@ -12,16 +15,15 @@ import java.io.ObjectOutputStream;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
-import java.util.LinkedHashMap;
-import java.util.Map;
 
 public class IscoTServer {
     private static final int DEFAULT_PORT = 12345;
     private static final int REGISTRATION_TIMEOUT_MS = 10_000;
 
-    private final Map<String, ClientRecord> clients = new LinkedHashMap<>();
+    private final EventRouter eventRouter = new EventRouter();
 
     private int nextDeviceNumber = 0;
+    private long nextEventNumber = 0;
 
     public static void main(String[] args){
         int port;
@@ -103,6 +105,7 @@ public class IscoTServer {
             // servidor obtem os dados do registo
             RegistrationEvent registration = (RegistrationEvent) firstObject;
             Type type = registration.getType();
+            Areas clientArea = registration.getArea();
 
             if (type == null || registration.getArea() == null) {
                 sendResponse(output, new  RegistrationResponse(false, null, "O registo tem tipo ou área inválida. "));
@@ -113,9 +116,17 @@ public class IscoTServer {
                 return;
             }
             // atribuir o id e guardar o cliente
-            deviceId = registerClient(socket, registration);
+            deviceId = registerClient(registration);
 
             sendResponse(output, new RegistrationResponse(true, deviceId, "Registo aceite."));
+
+            eventRouter.register(
+                    deviceId,
+                    registration.getType(),
+                    registration.getArea(),
+                    socket,
+                    output
+            );
 
             System.out.println("Cliente registado: " + deviceId + " | área=" + registration.getArea());
 
@@ -133,10 +144,27 @@ public class IscoTServer {
                 // ciclo nao fica a consumir CPU infinita
                 Object object = input.readObject();
 
-                if(!(object instanceof Event)) {
-                    System.err.println("Objeto inesperado de " + deviceId + ": " + object.getClass().getName());
-                } else {
-                    System.out.println("Evento recebido de " + deviceId + "(processamento previsto para a fase 5).");
+                if (!(object instanceof Event)) {
+                    String objectDescription = object == null ? "null" : object.getClass().getName();
+                    System.err.println("Objeto inesperado de " + deviceId + ": " + objectDescription);
+                    continue;
+                }
+
+                Event event = (Event) object;
+
+                if(!isValidClientEvent(type, clientArea, event)){
+                    System.err.println("Evento inválido de " + deviceId + ": " + event);
+                    continue;
+                }
+                
+                try {
+                    long eventId = assignNextEventId(event);
+
+                    System.out.println("Evento válido recebido de " + deviceId + "com eventId=" + eventId + ": " + event);
+                    
+                    eventRouter.route(event);
+                } catch (IllegalStateException e){
+                    System.err.println("Evento de " +  deviceId + " já tinha um eventId: " + event);
                 }
            }
         } catch (EOFException | SocketException e) {
@@ -148,7 +176,7 @@ public class IscoTServer {
         } finally {
             // finally executa quer o tratamento termine normalmente, quer ocorra excecao
             if (deviceId != null) {
-                removeClient(deviceId);
+                eventRouter.unregister(deviceId);
                 System.out.println("Cliente desligado: " + deviceId);
             }
         }
@@ -159,38 +187,43 @@ public class IscoTServer {
                 || type == Type.DECIDER
                 || type == Type.ACTUATOR;
     }
-    private synchronized String registerClient(Socket socket, RegistrationEvent registration){
 
+    private boolean isValidClientEvent(Type clientType, Areas clientArea, Event event){
+        if(!clientArea.equals(event.getArea())){
+            return false;
+        }
+        if (clientType == Type.SENSOR) {
+            return event instanceof SensorEvent
+                    && event.getType() == Type.SENSOR;
+        }
+
+        if (clientType == Type.DECIDER) {
+            return event instanceof HighLevelOrderEvent
+                    && event.getType() == Type.DECIDER;
+        }
+        // atuadores só consomem ordens, nao publicam eventos nesta fase
+        return false;
+    }
+
+    private synchronized long assignNextEventId(Event event){
+        long eventId = nextEventNumber;
+        nextEventNumber++;
+
+        event.assignEventId(eventId);
+        return eventId;
+    }
+
+    private synchronized String registerClient(RegistrationEvent registration) {
         nextDeviceNumber++;
-        String deviceId = registration.getType() + "-" + nextDeviceNumber;
-
-        clients.put(deviceId, new ClientRecord(deviceId, registration.getType(), registration.getArea(), socket));
-        
-        return deviceId;
+        return registration.getType() + "-" + nextDeviceNumber;
     }
 
-    private synchronized void removeClient(String deviceId){
-        clients.remove(deviceId);
-    }
+
     // escreve o objeto, envia os bytes pendentes e limpa a a cache interna do stream
     private void sendResponse(ObjectOutputStream output, RegistrationResponse response) throws IOException {
         output.writeObject(response);
         output.flush();
         output.reset();
-    }
-    // guarda os dados associados a um cliente
-    private static final class ClientRecord {
-        private final String deviceId;
-        private final Type type;
-        private final iscot.enums.Areas area;
-        private final Socket socket;
-
-        private ClientRecord(String deviceId, Type type, iscot.enums.Areas area, Socket socket) {
-            this.deviceId = deviceId;
-            this.type = type;
-            this.area = area;
-            this.socket = socket;
-        }
     }
 }
 
