@@ -2,6 +2,7 @@ package iscot.client.actuators;
 
 import java.awt.BorderLayout;
 import java.awt.GridLayout;
+import java.awt.desktop.SystemEventListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
@@ -9,16 +10,9 @@ import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.net.UnknownHostException;
-import javax.swing.Timer;
+import javax.swing.*;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-
-import javax.swing.BorderFactory;
-import javax.swing.JFrame;
-import javax.swing.JPanel;
-import javax.swing.DefaultListModel;
-import javax.swing.JList;
-import javax.swing.JScrollPane;
 
 import iscot.client.ClientArgs;
 import iscot.client.ServerConnection;
@@ -27,29 +21,20 @@ import iscot.client.gui.VentilatorIcon;
 import iscot.enums.Areas;
 import iscot.enums.Type;
 import iscot.events.order.AreaVentilationOrderEvent;
+import iscot.events.Event;
 
 public class Ventilator {
 
-	/**
-	 * 
-	 * @param server address and port
-	 * @param roomName: string
-	 * @throws IOException 
-	 * @throws UnknownHostException 
-	 * @throws NumberFormatException 
-	 * @throws InterruptedException 
-	 * @throws ClassNotFoundException 
-	 */
 	public static void main(String[] args) throws NumberFormatException, UnknownHostException, IOException, InterruptedException, ClassNotFoundException {
-        final ClientArgs config;
+		final ClientArgs config;
 
-        try {
-            config = ClientArgs.parseOrExit(args, Type.ACTUATOR);
-        } catch (IllegalArgumentException e) {
-            return;
-        }
+		try {
+			config = ClientArgs.parseOrExit(args, Type.ACTUATOR);
+		} catch (IllegalArgumentException e) {
+			return;
+		}
 
-        Areas area = config.getArea();
+		Areas area = config.getArea();
 		final ServerConnection connection;
 
 		try {
@@ -76,21 +61,62 @@ public class Ventilator {
 		});
 
 		// Criar os componentes gráficos
-		JPanel painel = new JPanel();
-		painel.setLayout(new BorderLayout());
+		JPanel painel = new JPanel(new BorderLayout());
+
 		VentilatorIcon ventilator = new VentilatorIcon();
+		ventilator.setLigado(false);
+
+		JLabel estado = new JLabel("Estado: desligado", SwingUtilities.CENTER);
+
 		painel.add(ventilator, BorderLayout.CENTER);
 		DefaultListModel<String> historico = new DefaultListModel<>();
 		JList<String> listaHistorico = new JList<>(historico);
 		JScrollPane historicoScroll = new JScrollPane(listaHistorico);
 		historicoScroll.setBorder(BorderFactory.createTitledBorder("Histórico"));
-		painel.add(historicoScroll, BorderLayout.SOUTH);
+
+		JPanel painelEstado = new JPanel(new BorderLayout());
+		painelEstado.add(estado, BorderLayout.NORTH);
+		painelEstado.add(historicoScroll, BorderLayout.CENTER);
+		painel.add(painelEstado, BorderLayout.SOUTH);
+
 		janela.setContentPane(painel);
 		janela.setLocation(600, 400);
 		janela.setMinimumSize(janela.getSize());
 		janela.pack();
 		janela.setVisible(true);
 
-		// TODO: receive and handle messages from server
+		Thread leitor = new Thread(() -> {
+			try {
+				while (true) {
+					Event evento = connection.receiveEvent();
+
+					if (evento instanceof AreaVentilationOrderEvent ordem) {
+						SwingUtilities.invokeLater(() -> {
+							ventilator.setLigado(ordem.isLigado());
+
+							String descricao = ordem.isLigado() ? "Ventilador ligado" : "Ventilador desligado";
+
+							estado.setText("Estado: " + (ordem.isLigado() ? "ligado" : "desligado"));
+
+							String timestamp = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+							historico.addElement(descricao + " - " + timestamp);
+							System.out.println("Ordem recebida: " + ordem);
+						});
+					} else {
+						System.out.println("Evento ignorado pelo ventilador: " + evento);
+					}
+				}
+			} catch (IOException | ClassNotFoundException e) {
+				SwingUtilities.invokeLater(() -> {
+					if (janela.isDisplayable()) {
+						JOptionPane.showMessageDialog(janela, "a ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+						janela.dispose();
+						System.err.println("Ligação ao servidor terminada: " + e.getMessage());
+					}
+				});
+			}
+		}, "leitor-ordens-ventilador");
+
+		leitor.start();
 	}
 }

@@ -67,6 +67,15 @@ public class ServerConnection {
         output.reset();
     }
 
+    public Event receiveEvent() throws IOException, ClassNotFoundException {
+        Object message = input.readObject();
+
+        if (!(message instanceof Event)) {
+            throw new IOException("O servidor enviou um objeto que não é um evento");
+        }
+        return (Event) message;
+    }
+
     public void close() throws IOException {
         try {
             input.close();

@@ -6,6 +6,7 @@ import iscot.client.gui.IrrigationIcon;
 import iscot.enums.Areas;
 import iscot.enums.Type;
 import iscot.events.order.AreaIrrigationOrderEvent;
+import iscot.events.Event;
 
 import javax.swing.*;
 import java.awt.*;
@@ -53,8 +54,9 @@ public class IrrigationActuator {
         });
 
         IrrigationIcon rega = new IrrigationIcon();
-        JLabel estado = new JLabel("", SwingConstants.CENTER);
-        
+        rega.setAtiva(false);
+        JLabel estado = new JLabel("Estado: rega desligada", SwingConstants.CENTER);
+
         DefaultListModel<String> historico = new DefaultListModel<>();
         JList<String> listaHistorico = new JList<>(historico);
         JScrollPane historicoScroll = new JScrollPane(listaHistorico);
@@ -62,7 +64,7 @@ public class IrrigationActuator {
 
         JPanel painel = new JPanel(new BorderLayout());
         painel.add(rega, BorderLayout.CENTER);
-        
+
         JPanel painelEstado = new JPanel(new BorderLayout());
         painelEstado.add(estado, BorderLayout.NORTH);
         painelEstado.add(historicoScroll, BorderLayout.CENTER);
@@ -72,23 +74,45 @@ public class IrrigationActuator {
         janela.pack();
         janela.setLocationRelativeTo(null);
 
-        // Ordem de exemplo: regar a zona 1 durante 1 minuto.
-        AreaIrrigationOrderEvent ordem = new AreaIrrigationOrderEvent(area, 1, 1, true);
-
-        rega.setZona(ordem.getZona());
-        rega.setDuracao(ordem.getDuracao());
-        rega.setAtiva(ordem.isActive());
-
-        estado.setText("Zona " + ordem.getZona()
-                        + " — rega ativa durante "
-                        + ordem.getDuracao() + " min");
-        historico.addElement("Rega ativa na zona " + ordem.getZona()
-                        + " - " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-
-        System.out.println(ordem);
-
         janela.setVisible(true);
 
-        // TODO: receive and handle messages from server
+        Thread leitor = new Thread(() -> {
+            try {
+                while (true) {
+                    Event evento = connection.receiveEvent();
+
+                    if (evento instanceof AreaIrrigationOrderEvent ordem) {
+                        SwingUtilities.invokeLater(() -> {
+                            rega.setZona(ordem.getZona());
+                            rega.setDuracao(ordem.getDuracao());
+                            rega.setAtiva(ordem.isActive());
+
+                            String descricao;
+                            if (ordem.isActive()) {
+                                descricao = "Rega ativa na zona " + ordem.getZona() + " durante " + ordem.getDuracao() + " min";
+                            } else {
+                                descricao = "Rega desligada na zona " + ordem.getZona();
+                            }
+                            estado.setText("Estado: " + descricao);
+                            historico.addElement(descricao + " - " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+
+                            System.out.println("Ordem recebida: " + ordem);
+                        });
+                    } else {
+                        System.out.println("Evento ignorado pelo atuador de rega: " + evento);
+                    }
+                }
+            } catch (IOException | ClassNotFoundException e) {
+                SwingUtilities.invokeLater(() -> {
+                    if (janela.isDisplayable()) {
+                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+                        janela.dispose();
+                        System.err.println("Ligação ao servidor terminada: " + e.getMessage());
+                    }
+                });
+            }
+        }, "leitor-ordens-rega");
+
+        leitor.start();
     }
 }
