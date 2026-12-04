@@ -6,10 +6,10 @@ import iscot.events.sensor.LightSensorEvent;
 
 import java.io.IOException;
 
-public class LightDecider extends DeciderBase {
+public class LightingDecider extends DeciderBase {
     private boolean ultimaLigada = false;
 
-    public LightDecider(String[] args) throws IOException {
+    public LightingDecider(String[] args) throws IOException {
         super(args);
     }
 
@@ -48,7 +48,7 @@ public class LightDecider extends DeciderBase {
 
     public static void main(String[] args) {
         try {
-            new LightDecider(args).start();
+            new LightingDecider(args).start();
         } catch (IllegalArgumentException e) {
         } catch (IOException e) {
             System.err.println("Erro ao ligar ou registar o decisor: " + e.getMessage());

@@ -5,6 +5,7 @@ import iscot.client.ServerConnection;
 import iscot.client.gui.LightIcon;
 import iscot.enums.Areas;
 import iscot.enums.Type;
+import iscot.events.Event;
 import iscot.events.order.AreaLightingOrderEvent;
 
 import javax.swing.*;
@@ -54,8 +55,9 @@ public class LightActuator {
         });
 
         LightIcon lampada = new LightIcon();
+        lampada.setLigada(false);
         JLabel estado = new JLabel("Estado: desligada", SwingConstants.CENTER);
-        
+
         DefaultListModel<String> historico = new DefaultListModel<>();
         JList<String> listaHistorico = new JList<>(historico);
         JScrollPane historicoScroll = new JScrollPane(listaHistorico);
@@ -63,7 +65,7 @@ public class LightActuator {
 
         JPanel painel = new JPanel(new BorderLayout());
         painel.add(lampada, BorderLayout.CENTER);
-        
+
         JPanel painelEstado = new JPanel(new BorderLayout());
         painelEstado.add(estado, BorderLayout.NORTH);
         painelEstado.add(historicoScroll, BorderLayout.CENTER);
@@ -73,21 +75,44 @@ public class LightActuator {
         janela.pack();
         janela.setLocationRelativeTo(null);
 
-        // Ordem de exemplo para a fase 3.
-        AreaLightingOrderEvent ordem = new AreaLightingOrderEvent(area, true, 80);
-
-        lampada.setIntensidade(ordem.getIntensidade());
-        lampada.setLigada(ordem.isLigada());
-
-        estado.setText("Estado: ligada — intensidade "
-                        + ordem.getIntensidade() + "%");
-        historico.addElement("Lâmpada ligada - "
-                        + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-
-        System.out.println(ordem);
-
         janela.setVisible(true);
 
-        // TODO: receive and handle messages from server
+        Thread leitor = new Thread(() -> {
+            try {
+                while (true) {
+                    Event evento = connection.receiveEvent();
+
+                    if (evento instanceof AreaLightingOrderEvent ordem) {
+                        SwingUtilities.invokeLater(() -> {
+                            lampada.setIntensidade(ordem.getIntensidade());
+                            lampada.setLigada(ordem.isLigada());
+
+                            String descricao;
+                            if (ordem.isLigada())
+                                descricao = "Lâmpada ligada - intensidade " + ordem.getIntensidade() + "%";
+                            else
+                                descricao = "Lâmpada desligada";
+
+                            estado.setText("Estado: " + descricao);
+                            historico.addElement(descricao + " - " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+
+                            System.out.println("Ordem recebida: " + ordem);
+                        });
+                    } else {
+                        System.out.println("Evento ignorado pelo atuador de luz: " + evento);
+                    }
+                }
+            } catch (IOException | ClassNotFoundException e) {
+                SwingUtilities.invokeLater(() -> {
+                    if (janela.isDisplayable()) {
+                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+                        janela.dispose();
+                        System.err.println("Ligação ao servidor terminada: " + e.getMessage());
+                    }
+                });
+            }
+        }, "leitor-ordens-luz");
+
+        leitor.start();
     }
 }
