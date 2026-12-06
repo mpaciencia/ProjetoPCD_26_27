@@ -5,6 +5,7 @@ import iscot.enums.Type;
 import iscot.events.Event;
 import iscot.events.order.HighLevelOrderEvent;
 import iscot.events.sensor.SensorEvent;
+import iscot.sync.ModifiedCountdownLatch;
 
 import java.io.IOException;
 import java.io.ObjectOutputStream;
@@ -18,14 +19,32 @@ public class EventRouter {
     private final Map<String, Subscriber> subscribers = new HashMap<>();
     private final Map<QueueKey, TopicQueue> queues = new HashMap<>();
 
-    public synchronized void register(String deviceId, Type type, Areas area, Socket socket, ObjectOutputStream output) {
-        subscribers.put(deviceId, new Subscriber(deviceId, type, area, socket, output));
+    private static final int CONSUMPTION_TIMEOUT_MS = 5_000;
+
+    // regista clinte
+    public void register(String deviceId, Type type, Areas area, Socket socket, ObjectOutputStream output) {
+        Subscriber subscriber = new Subscriber(this, deviceId, type, area, socket, output);
+
+        synchronized (this) {
+            subscribers.put(deviceId, subscriber);
+        }
+
+        if (type == Type.DECIDER || type == Type.ACTUATOR)
+            subscriber.startWriter();
     }
 
     public synchronized void unregister(String deviceId) {
-        subscribers.remove(deviceId);
+        Subscriber removed;
+
+        synchronized (this) {
+            removed = subscribers.remove(deviceId);
+        }
+
+        if (removed != null)
+            removed.stopWriter();
     }
 
+    // mete evento na fila fifo correspondente ao seu topico e area
     public void route(Event event) {
         QueueKey key = queueKeyFor(event);
 
@@ -36,7 +55,7 @@ public class EventRouter {
 
         TopicQueue queue;
 
-        synchronized (this) {
+        synchronized (this) {      // encontra fila existente ou cria
             queue = queues.get(key);
             if (queue == null) {
                 queue = new TopicQueue(key);
@@ -47,6 +66,7 @@ public class EventRouter {
         queue.add(event);
     }
 
+    // converte tipo e area do evento na chave da fila q deve transportar
     private QueueKey queueKeyFor(Event event) {
         if (event instanceof SensorEvent && event.getType() == Type.SENSOR) {
             return new QueueKey(Type.SENSOR, event.getArea());
@@ -59,34 +79,42 @@ public class EventRouter {
         return null;
     }
 
+    // entrega evento aos subs atuais e espera pelas escritas
     private void dispatch(Event event) {
         List<Subscriber> destinations = findDestinations(event);
 
         if (destinations.isEmpty()) {
             System.out.println("Evento descartado: não há subs para " + event);
+            return;
         }
 
+        ModifiedCountdownLatch latch = new ModifiedCountdownLatch(destinations.size());
+
+        List<Delivery> deliveries = new ArrayList<>();
+
+        // cada sub recebe uma entrega na sua fila privada
         for (Subscriber subs : destinations) {
-            try {
-                subs.send(event);
-            } catch (IOException e) {
-                System.err.println("Falha ao encaminhar evento para " + subs.deviceId + ": " + e.getMessage());
+            Delivery delivery = new Delivery(event, latch);
+            deliveries.add(delivery);
+            subs.enqueue(delivery);
+        }
 
-                unregister(subs.deviceId);
-
-                try {
-                    subs.socket.close();
-                } catch (IOException closeError) {
-                    System.err.println("Falha ao fechar a ligação de " + subs.deviceId + ": " + closeError.getMessage());
-                }
-            }
+        try {
+            latch.await(CONSUMPTION_TIMEOUT_MS); //espera todos escreverem evento
+        } catch (InterruptedException e) {
+            // cancela oq ainda n comecou e deixa fila avançar
+            System.err.println("Espera pela entrega interrompida");
+        } finally {
+            // dps do timeout cancela entregas ainda pendentes
+            for (Delivery delivery : deliveries)
+                delivery.cancelIfNotStarted();
         }
     }
 
-    private synchronized List<Subscriber> findDestinations(Event event){
+    private synchronized List<Subscriber> findDestinations(Event event) {
         List<Subscriber> destinations = new ArrayList<>();
 
-        for(Subscriber subscriber : subscribers.values()){
+        for (Subscriber subscriber : subscribers.values()) {
             if (subscriber.area != event.getArea())
                 continue;
 
@@ -98,6 +126,8 @@ public class EventRouter {
         return destinations;
     }
 
+    // fila fifo independente p um topico e uma area
+    // a sua thread despachante trata um evento de cada vez
     private final class TopicQueue {
         private final List<Event> events = new ArrayList<>();
         private final Thread dispatcher;
@@ -142,6 +172,7 @@ public class EventRouter {
         }
     }
 
+    // identifica uma fila pelo topico e pela area
     private static final class QueueKey {
         private final Type topic;
         private final Areas area;
@@ -168,25 +199,166 @@ public class EventRouter {
         }
     }
 
-    private static final class Subscriber {
-    private final String deviceId;
-    private final Type type;
-    private final Areas area;
-    private final Socket socket;
-    private final ObjectOutputStream output;
+    // tentativa de entregar evento a sub
+    private static final class Delivery {
+        private final Event event;
+        private final ModifiedCountdownLatch latch;
+        private boolean started;
+        private boolean completed;
+        private boolean cancelled;
 
-    private Subscriber(String deviceId, Type type, Areas area, Socket socket, ObjectOutputStream output) {
-        this.deviceId = deviceId;
-        this.type = type;
-        this.area = area;
-        this.socket = socket;
-        this.output = output;
+        private Delivery(Event event, ModifiedCountdownLatch latch) {
+            this.event = event;
+            this.latch = latch;
+        }
+
+        private Event getEvent() {
+            return event;
+        }
+
+        private synchronized boolean start() {
+            if (cancelled || completed)
+                return false;
+
+            started = true;
+            return true;
+        }
+
+        private void finish() {
+            boolean mustCountDown;
+
+            synchronized (this) {
+                mustCountDown = !completed;
+
+                if (mustCountDown)
+                    completed = true;
+
+                if (mustCountDown)
+                    latch.countdown();
+            }
+        }
+
+        private void cancelIfNotStarted() {
+            boolean mustCountDown = false;
+
+            synchronized (this) {
+                if (!started && !completed) {
+                    cancelled = true;
+                    completed = true;
+                    mustCountDown = true;
+                }
+
+                if (mustCountDown)
+                    latch.countdown();
+            }
+        }
     }
 
-    private synchronized void send(Event event) throws IOException {
-        output.writeObject(event);
-        output.flush();
-        output.reset();
+    private static final class Subscriber {
+        private final EventRouter router;
+        private final String deviceId;
+        private final Type type;
+        private final Areas area;
+        private final Socket socket;
+        private final ObjectOutputStream output;
+
+        private final List<Delivery> pending = new ArrayList<>();
+
+        private boolean active = true;
+        private Thread writerThread;
+
+        private Subscriber(EventRouter router, String deviceId, Type type, Areas area, Socket socket, ObjectOutputStream output) {
+            this.router = router;
+            this.deviceId = deviceId;
+            this.type = type;
+            this.area = area;
+            this.socket = socket;
+            this.output = output;
+        }
+
+        private void startWriter() {
+            writerThread = new Thread(this::writerLoop, "escritora-" + deviceId);
+            writerThread.start();
+        }
+
+        private void enqueue(Delivery delivery) {
+            boolean accepted;
+
+            synchronized (this) {
+                accepted = active;
+
+                if (accepted) {
+                    pending.add(delivery);
+                    notifyAll();
+                }
+            }
+            if (!accepted)
+                delivery.cancelIfNotStarted();
+        }
+
+        private synchronized Delivery takeNext() throws InterruptedException {
+            while (active && pending.isEmpty())
+                wait();
+
+            if (!active)
+                return null;
+
+            return pending.remove(0);
+        }
+
+        private void writerLoop() {
+            while (true) {
+                Delivery delivery;
+
+                try {
+                    delivery = takeNext();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return;
+                }
+
+                if (delivery == null)
+                    return;
+
+                if (!delivery.start())
+                    continue;
+
+                try {
+                    send(delivery.getEvent());
+                } catch (IOException e) {
+                    System.err.println("Falha ao encaminhar evento para " + deviceId + ": " + e.getMessage());
+
+                    router.unregister(deviceId);
+
+                    try {
+                        socket.close();
+                    } catch (IOException closeError) {
+                        System.err.println("Falha ao fechar a ligação de " + deviceId + ": " + closeError.getMessage());
+                    }
+                } finally {
+                    delivery.finish();
+                }
+            }
+        }
+
+        private void stopWriter() {
+            List<Delivery> toCancel;
+
+            synchronized (this) {
+                active = false;
+                toCancel = new ArrayList<>(pending);
+                pending.clear();
+                notifyAll();
+            }
+
+            for (Delivery delivery : toCancel)
+                delivery.cancelIfNotStarted();
+        }
+
+        private synchronized void send(Event event) throws IOException {
+            output.writeObject(event);
+            output.flush();
+            output.reset();
         }
     }
 }
