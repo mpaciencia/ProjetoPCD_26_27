@@ -7,7 +7,6 @@ import iscot.events.sensor.LightSensorEvent;
 import java.io.IOException;
 
 public class LightingDecider extends DeciderBase {
-    private boolean ultimaLigada = false;
 
     public LightingDecider(String[] args) throws IOException {
         super(args);
@@ -34,14 +33,9 @@ public class LightingDecider extends DeciderBase {
             return;
         }
 
-        if (ligada == ultimaLigada) {
-            return;
-        }
-
         AreaLightingOrderEvent ordem = new AreaLightingOrderEvent(area, ligada, intensidade);
 
         sendOrder(ordem);
-        ultimaLigada = ligada;
 
         System.out.println("Ordem enviada: " + ordem);
     }

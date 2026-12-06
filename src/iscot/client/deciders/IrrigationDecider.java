@@ -8,7 +8,6 @@ import iscot.events.sensor.SensorEvent;
 import java.io.IOException;
 
 public class IrrigationDecider extends DeciderBase {
-    private boolean ultimaAtiva = false;
 
     public IrrigationDecider(String[] args) throws IOException {
         super(args);
@@ -35,14 +34,9 @@ public class IrrigationDecider extends DeciderBase {
             return;
         }
 
-        if (ativa == ultimaAtiva) {
-            return;
-        }
-
         AreaIrrigationOrderEvent ordem = new AreaIrrigationOrderEvent(area, 1, duracao, ativa);
 
         sendOrder(ordem);
-        ultimaAtiva = ativa;
 
         System.out.println("Ordem enviada: " + ordem);
     }

@@ -8,8 +8,6 @@ import iscot.events.sensor.TemperatureSensorEvent;
 import java.io.IOException;
 
 public class TemperatureDecider extends DeciderBase {
-    private AirConditioningMode ultimoModo;
-    private double ultimaTemperatura = Double.NaN;
 
     public TemperatureDecider(String[] args) throws IOException {
         super(args);
@@ -38,16 +36,10 @@ public class TemperatureDecider extends DeciderBase {
             temperaturaAlvo = 22;
         }
 
-        if (modo == ultimoModo && Double.compare(temperaturaAlvo, ultimaTemperatura) == 0) {
-            return;
-        }
-
         AreaTemperatureOrderEvent ordem = new AreaTemperatureOrderEvent(area, modo, temperaturaAlvo);
 
         sendOrder(ordem);
-        ultimoModo = modo;
-        ultimaTemperatura = temperaturaAlvo;
-
+        
         System.out.println("Ordem enviada: " + ordem);
     }
 
