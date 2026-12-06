@@ -17,7 +17,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class LightActuator {
-    // estado atual da lampada, so usado na thread
+    // estado atual da lâmpada; só é usado na thread do Swing
     private static boolean ligada = false;
 
     public static void main(String[] args) {

@@ -1,14 +1,9 @@
 package iscot.client.actuators;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
-import java.awt.desktop.SystemEventListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.net.Socket;
 import java.net.UnknownHostException;
 import javax.swing.*;
 import java.time.LocalTime;
@@ -16,7 +11,6 @@ import java.time.format.DateTimeFormatter;
 
 import iscot.client.ClientArgs;
 import iscot.client.ServerConnection;
-import iscot.client.gui.LightIcon;
 import iscot.client.gui.VentilatorIcon;
 import iscot.enums.Areas;
 import iscot.enums.Type;
@@ -24,7 +18,7 @@ import iscot.events.order.AreaVentilationOrderEvent;
 import iscot.events.Event;
 
 public class Ventilator {
-	// estado atual do ventilador; só é usado na thread
+	// estado atual do ventilador; só é usado na thread do Swing
 	private static boolean ligado = false;
 
 	public static void main(String[] args) throws NumberFormatException, UnknownHostException, IOException,

@@ -17,7 +17,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class IrrigationActuator {
-    // estado atual da rega; só é usado na thread
+    // estado atual da rega; só é usado na thread do Swing
     private static boolean ativa = false;
 
     public static void main(String[] args) {
@@ -78,6 +78,19 @@ public class IrrigationActuator {
 
         janela.setVisible(true);
 
+        // desliga a rega quando passa a duração pedida na ordem.
+        // o Timer do Swing executa este código na thread do Swing, tal como o invokeLater
+        Timer fimDaRega = new Timer(0, e -> {
+            ativa = false;
+            rega.setAtiva(false);
+
+            String descricao = "Rega terminada na zona " + rega.getZona();
+            estado.setText("Estado: " + descricao);
+            historico.addElement(descricao + " - "
+                    + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+        });
+        fimDaRega.setRepeats(false);
+
         Thread leitor = new Thread(() -> {
             try {
                 while (true) {
@@ -100,6 +113,13 @@ public class IrrigationActuator {
                             rega.setZona(ordem.getZona());
                             rega.setDuracao(ordem.getDuracao());
                             rega.setAtiva(ordem.isActive());
+
+                            // cancela a contagem anterior e, se for para regar, começa uma nova
+                            fimDaRega.stop();
+                            if (ordem.isActive()) {
+                                fimDaRega.setInitialDelay(ordem.getDuracao() * 60_000); // minutos -> ms
+                                fimDaRega.start();
+                            }
 
                             String descricao;
                             if (ordem.isActive()) {

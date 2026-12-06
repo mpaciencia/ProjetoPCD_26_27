@@ -8,6 +8,8 @@ import iscot.events.sensor.TemperatureSensorEvent;
 import java.io.IOException;
 
 public class TemperatureDecider extends DeciderBase {
+    // último modo decidido; serve para continuar até à temperatura alvo, não para evitar ordens repetidas
+    private AirConditioningMode modoAtual = AirConditioningMode.Desligado;
 
     public TemperatureDecider(String[] args) throws IOException {
         super(args);
@@ -25,10 +27,12 @@ public class TemperatureDecider extends DeciderBase {
         final AirConditioningMode modo;
         final double temperaturaAlvo;
 
-        if (temperatura > 26) {
+        // liga o frio acima de 26 e só o desliga quando chega a 24;
+        // liga o aquecimento abaixo de 18 e só o desliga quando chega a 21
+        if (temperatura > 26 || (modoAtual == AirConditioningMode.Frio && temperatura > 24)) {
             modo = AirConditioningMode.Frio;
             temperaturaAlvo = 24;
-        } else if (temperatura < 18) {
+        } else if (temperatura < 18 || (modoAtual == AirConditioningMode.Aquecimento && temperatura < 21)) {
             modo = AirConditioningMode.Aquecimento;
             temperaturaAlvo = 21;
         } else {
@@ -39,7 +43,8 @@ public class TemperatureDecider extends DeciderBase {
         AreaTemperatureOrderEvent ordem = new AreaTemperatureOrderEvent(area, modo, temperaturaAlvo);
 
         sendOrder(ordem);
-        
+        modoAtual = modo;
+
         System.out.println("Ordem enviada: " + ordem);
     }
 
