@@ -1,14 +1,9 @@
 package iscot.client.actuators;
 
 import java.awt.BorderLayout;
-import java.awt.GridLayout;
-import java.awt.desktop.SystemEventListener;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.net.Socket;
 import java.net.UnknownHostException;
 import javax.swing.*;
 import java.time.LocalTime;
@@ -16,7 +11,6 @@ import java.time.format.DateTimeFormatter;
 
 import iscot.client.ClientArgs;
 import iscot.client.ServerConnection;
-import iscot.client.gui.LightIcon;
 import iscot.client.gui.VentilatorIcon;
 import iscot.enums.Areas;
 import iscot.enums.Type;
@@ -24,8 +18,11 @@ import iscot.events.order.AreaVentilationOrderEvent;
 import iscot.events.Event;
 
 public class Ventilator {
+	// estado atual do ventilador; só é usado na thread do Swing
+	private static boolean ligado = false;
 
-	public static void main(String[] args) throws NumberFormatException, UnknownHostException, IOException, InterruptedException, ClassNotFoundException {
+	public static void main(String[] args) throws NumberFormatException, UnknownHostException, IOException,
+			InterruptedException, ClassNotFoundException {
 		final ClientArgs config;
 
 		try {
@@ -92,15 +89,21 @@ public class Ventilator {
 
 					if (evento instanceof AreaVentilationOrderEvent ordem) {
 						SwingUtilities.invokeLater(() -> {
+							System.out.println("Ordem recebida: " + ordem);
+
+							// ordem repetida: este return só sai do invokeLater, a thread leitora continua
+							if (ordem.isLigado() == ligado) {
+								return;
+							}
+							ligado = ordem.isLigado();
+
 							ventilator.setLigado(ordem.isLigado());
 
 							String descricao = ordem.isLigado() ? "Ventilador ligado" : "Ventilador desligado";
-
 							estado.setText("Estado: " + (ordem.isLigado() ? "ligado" : "desligado"));
 
 							String timestamp = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
 							historico.addElement(descricao + " - " + timestamp);
-							System.out.println("Ordem recebida: " + ordem);
 						});
 					} else {
 						System.out.println("Evento ignorado pelo ventilador: " + evento);
@@ -109,7 +112,8 @@ public class Ventilator {
 			} catch (IOException | ClassNotFoundException e) {
 				SwingUtilities.invokeLater(() -> {
 					if (janela.isDisplayable()) {
-						JOptionPane.showMessageDialog(janela, "a ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+						JOptionPane.showMessageDialog(janela, "a ligação ao servidor foi terminada: " + e.getMessage(),
+								"Ligação perdida", JOptionPane.ERROR_MESSAGE);
 						janela.dispose();
 						System.err.println("Ligação ao servidor terminada: " + e.getMessage());
 					}

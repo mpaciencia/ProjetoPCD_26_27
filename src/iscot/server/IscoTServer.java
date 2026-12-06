@@ -135,9 +135,9 @@ public class IscoTServer {
             // indefinidamente por novos objetos ou pelo fecho da ligacao
             socket.setSoTimeout(0);
 
-            /* Na fase 4 não processamos eventos. Esta leitura mantém a
-            * thread atenta ao fecho da ligação pelo cliente. A receção e 
-            * validação de eventos entra na fase 5. 
+            /* Recebe os eventos do cliente, valida-os, atribui-lhes um ID e
+            * encaminha-os. O ciclo termina quando a ligação é fechada, porque
+            * o readObject lança uma exceção.
             */
             while (true) {
                 // readObject bloqueia enquanto o cliente nao envia nada, 
@@ -160,7 +160,7 @@ public class IscoTServer {
                 try {
                     long eventId = assignNextEventId(event);
 
-                    System.out.println("Evento válido recebido de " + deviceId + "com eventId=" + eventId + ": " + event);
+                    System.out.println("Evento válido recebido de " + deviceId + " com eventId=" + eventId + ": " + event);
                     
                     eventRouter.route(event);
                 } catch (IllegalStateException e){
@@ -237,11 +237,13 @@ cria uma thread dedicada ao cliente
         ↓
 a thread recebe e valida RegistrationEvent
         ↓
-atribui ID e guarda ClientRecord
+atribui um ID ao cliente
         ↓
 envia RegistrationResponse
         ↓
-fica à espera de dados ou do fecho
+regista o cliente no EventRouter
+        ↓
+recebe, valida e encaminha eventos até a ligação fechar
         ↓
 remove o cliente e fecha o socket
 */

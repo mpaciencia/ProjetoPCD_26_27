@@ -7,6 +7,7 @@ import iscot.enums.AirConditioningMode;
 import iscot.enums.Areas;
 import iscot.enums.Type;
 import iscot.events.order.AreaTemperatureOrderEvent;
+import iscot.events.order.AreaVentilationOrderEvent;
 import iscot.events.Event;
 
 import javax.swing.*;
@@ -18,6 +19,9 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class ACActuator {
+    // guardar se a ultima ordem de ventilacao foi ligar porque o AC pode nao conseguir ventilar logo se estiver
+    // a aquecer/arrefecer
+    private static boolean ventilacaoPedida = false;
 
     public static void main(String[] args) {
         final ClientArgs config;
@@ -80,29 +84,39 @@ public class ACActuator {
         Thread leitor = new Thread(() -> {
             try {
                 while (true) {
+                    //bloqueia aqui até o servidor enviar um evento
                     Event evento = connection.receiveEvent();
-
+                    // ordem de temperatura (Frio, Aquecimento ou Desligado)
                     if (evento instanceof AreaTemperatureOrderEvent ordem) {
                         SwingUtilities.invokeLater(() -> {
-                            AirConditioningMode modoAtual = arCondicionado.getModo();
+                            System.out.println("Ordem recebida: " + ordem);
+                            AirConditioningMode modo = ordem.getModo();
+                            
+                            // já não é preciso aquecer/arrefecer, mas o ar continua
+                            // húmido: em vez de desligar, passa a ventilar
+                            if (modo == AirConditioningMode.Desligado && ventilacaoPedida) {
+                                modo = AirConditioningMode.Ventilação;
+                            }
 
-                            boolean ventilaçaoNaoPermitida = ordem.getModo() == AirConditioningMode.Ventilação && modoAtual != AirConditioningMode.Desligado && modoAtual != AirConditioningMode.Ventilação;
+                            aplicarModo(arCondicionado, estado, historico, modo, ordem.getTemperatura());
+                        });
+                    //ordem de ventilação (ligar ou desligar)
+                    } else if (evento instanceof AreaVentilationOrderEvent ordem) {
+                        SwingUtilities.invokeLater(() -> {
+                            System.out.println("Ordem recebida: " + ordem);
 
-                            if (ventilaçaoNaoPermitida) {
-                                System.out.println("Ordem de ventilação ignorada | Modo atual: " + modoAtual);
+                            ventilacaoPedida = ordem.isLigado();
+                            // aquecer/arrefecer tem prioridade sobre ventilar
+                            if (usaTemperatura(arCondicionado.getModo())) {
+                                System.out.println("Ventilação não aplicada | Modo atual: " + arCondicionado.getModo());
                                 return;
                             }
 
-                            arCondicionado.setTemperatura(ordem.getTemperatura());
-                            arCondicionado.setModo(ordem.getModo());
+                            AirConditioningMode modo = ordem.isLigado()
+                                    ? AirConditioningMode.Ventilação
+                                    : AirConditioningMode.Desligado;
 
-                            estado.setText("Modo: " + ordem.getModo() + " - " + ordem.getTemperatura() + "ºC");
-
-                            String descriçao = "Ar condicionado em modo " + ordem.getModo() + " a " + ordem.getTemperatura() + "ºC";
-                            String timestamp = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
-                            historico.addElement(descriçao + " - " + timestamp);
-
-                            System.out.println("Ordem recebida: " + ordem);
+                            aplicarModo(arCondicionado, estado, historico, modo, arCondicionado.getTemperatura());
                         });
                     } else {
                         System.out.println("Evento ignorado pelo atuador de AC: " + evento);
@@ -111,7 +125,8 @@ public class ACActuator {
             } catch (IOException | ClassNotFoundException e) {
                 SwingUtilities.invokeLater(() -> {
                     if (janela.isDisplayable()) {
-                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(),
+                                "Ligação perdida", JOptionPane.ERROR_MESSAGE);
                         janela.dispose();
                         System.err.println("Ligação ao servidor terminada: " + e.getMessage());
                     }
@@ -120,5 +135,30 @@ public class ACActuator {
         }, "leitor-ordens-ac");
 
         leitor.start();
+    }
+    // Só frio e aquecimento tem temperatura alvo, serve tambem para saber se o AC esta ocupado e nao pode ventilar
+    private static boolean usaTemperatura(AirConditioningMode modo) {
+        return modo == AirConditioningMode.Frio || modo == AirConditioningMode.Aquecimento;
+    }
+    // muda o ac para o modo indicado, atualiza icon texto e hisorico
+    private static void aplicarModo(ACIcon arCondicionado, JLabel estado, DefaultListModel<String> historico, AirConditioningMode modo, double temperatura) {
+        boolean mesmaTemperatura = !usaTemperatura(modo) || arCondicionado.getTemperatura() == temperatura;
+
+        // nada mudou, logo não há ação a registar no histórico
+        if (modo == arCondicionado.getModo() && mesmaTemperatura) {
+            return;
+        }
+
+        String descricao = "modo " + modo;
+        if (usaTemperatura(modo)) {
+            arCondicionado.setTemperatura(temperatura);
+            descricao += " a " + temperatura + "ºC";
+        }
+        arCondicionado.setModo(modo);
+
+        estado.setText("Estado: " + descricao);
+
+        String timestamp = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"));
+        historico.addElement("Ar condicionado em " + descricao + " - " + timestamp);
     }
 }

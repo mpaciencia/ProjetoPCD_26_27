@@ -17,6 +17,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class IrrigationActuator {
+    // estado atual da rega; só é usado na thread do Swing
+    private static boolean ativa = false;
 
     public static void main(String[] args) {
         final ClientArgs config;
@@ -76,6 +78,19 @@ public class IrrigationActuator {
 
         janela.setVisible(true);
 
+        // desliga a rega quando passa a duração pedida na ordem.
+        // o Timer do Swing executa este código na thread do Swing, tal como o invokeLater
+        Timer fimDaRega = new Timer(0, e -> {
+            ativa = false;
+            rega.setAtiva(false);
+
+            String descricao = "Rega terminada na zona " + rega.getZona();
+            estado.setText("Estado: " + descricao);
+            historico.addElement(descricao + " - "
+                    + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
+        });
+        fimDaRega.setRepeats(false);
+
         Thread leitor = new Thread(() -> {
             try {
                 while (true) {
@@ -83,20 +98,39 @@ public class IrrigationActuator {
 
                     if (evento instanceof AreaIrrigationOrderEvent ordem) {
                         SwingUtilities.invokeLater(() -> {
+                            System.out.println("Ordem recebida: " + ordem);
+
+                            // se a ordem é para desligar, a zona e a duração não interessam
+                            boolean mesmosDados = !ordem.isActive()
+                                    || (ordem.getZona() == rega.getZona() && ordem.getDuracao() == rega.getDuracao());
+
+                            // ordem repetida: este return só sai do invokeLater, a thread leitora continua
+                            if (ordem.isActive() == ativa && mesmosDados) {
+                                return;
+                            }
+                            ativa = ordem.isActive();
+
                             rega.setZona(ordem.getZona());
                             rega.setDuracao(ordem.getDuracao());
                             rega.setAtiva(ordem.isActive());
 
+                            // cancela a contagem anterior e, se for para regar, começa uma nova
+                            fimDaRega.stop();
+                            if (ordem.isActive()) {
+                                fimDaRega.setInitialDelay(ordem.getDuracao() * 60_000); // minutos -> ms
+                                fimDaRega.start();
+                            }
+
                             String descricao;
                             if (ordem.isActive()) {
-                                descricao = "Rega ativa na zona " + ordem.getZona() + " durante " + ordem.getDuracao() + " min";
+                                descricao = "Rega ativa na zona " + ordem.getZona() + " durante " + ordem.getDuracao()
+                                        + " min";
                             } else {
                                 descricao = "Rega desligada na zona " + ordem.getZona();
                             }
                             estado.setText("Estado: " + descricao);
-                            historico.addElement(descricao + " - " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-
-                            System.out.println("Ordem recebida: " + ordem);
+                            historico.addElement(descricao + " - "
+                                    + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
                         });
                     } else {
                         System.out.println("Evento ignorado pelo atuador de rega: " + evento);
@@ -105,7 +139,8 @@ public class IrrigationActuator {
             } catch (IOException | ClassNotFoundException e) {
                 SwingUtilities.invokeLater(() -> {
                     if (janela.isDisplayable()) {
-                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(),
+                                "Ligação perdida", JOptionPane.ERROR_MESSAGE);
                         janela.dispose();
                         System.err.println("Ligação ao servidor terminada: " + e.getMessage());
                     }

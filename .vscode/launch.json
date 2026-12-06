@@ -3,39 +3,107 @@
   "configurations": [
     {
       "type": "java",
-      "name": "IrrigationActuator",
+      "name": "IscoTServer",
       "request": "launch",
-      "mainClass": "iscot.client.actuators.IrrigationActuator",
-      "projectName": "ProjetoPCD_26_27_IscoT_GUI"
+      "mainClass": "iscot.server.IscoTServer",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["12345"]
     },
     {
       "type": "java",
-      "name": "Ventilator",
+      "name": "LightSensor",
       "request": "launch",
-      "mainClass": "iscot.client.actuators.Ventilator",
-      "projectName": "ProjetoPCD_26_27_IscoT_GUI"
+      "mainClass": "iscot.client.LightSensor",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "SENSOR"]
+    },
+    {
+      "type": "java",
+      "name": "TemperatureSensor",
+      "request": "launch",
+      "mainClass": "iscot.client.TemperatureSensor",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "SENSOR"]
     },
     {
       "type": "java",
       "name": "HumiditySensor",
       "request": "launch",
       "mainClass": "iscot.client.HumiditySensor",
-      "args": [
-        "localhost",
-        "12345",
-        "Kitchen"
-      ]
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "SENSOR"]
+    },
+    {
+      "type": "java",
+      "name": "GroundMoistureSensor",
+      "request": "launch",
+      "mainClass": "iscot.client.GroundMoistureSensor",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Garden", "SENSOR"]
+    },
+    {
+      "type": "java",
+      "name": "LightingDecider",
+      "request": "launch",
+      "mainClass": "iscot.client.deciders.LightingDecider",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "DECIDER"]
+    },
+    {
+      "type": "java",
+      "name": "TemperatureDecider",
+      "request": "launch",
+      "mainClass": "iscot.client.deciders.TemperatureDecider",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "DECIDER"]
+    },
+    {
+      "type": "java",
+      "name": "VentilationDecider",
+      "request": "launch",
+      "mainClass": "iscot.client.deciders.VentilationDecider",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "DECIDER"]
+    },
+    {
+      "type": "java",
+      "name": "IrrigationDecider",
+      "request": "launch",
+      "mainClass": "iscot.client.deciders.IrrigationDecider",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Garden", "DECIDER"]
+    },
+    {
+      "type": "java",
+      "name": "LightActuator",
+      "request": "launch",
+      "mainClass": "iscot.client.actuators.LightActuator",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "ACTUATOR"]
+    },
+    {
+      "type": "java",
+      "name": "ACActuator",
+      "request": "launch",
+      "mainClass": "iscot.client.actuators.ACActuator",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "ACTUATOR"]
     },
     {
       "type": "java",
       "name": "Ventilator",
       "request": "launch",
-      "mainClass": "iscot.client.Ventilator",
-      "args": [
-        "localhost",
-        "12345",
-        "Kitchen"
-      ]
+      "mainClass": "iscot.client.actuators.Ventilator",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Kitchen", "ACTUATOR"]
+    },
+    {
+      "type": "java",
+      "name": "IrrigationActuator",
+      "request": "launch",
+      "mainClass": "iscot.client.actuators.IrrigationActuator",
+      "projectName": "ProjetoPCD_26_27_IscoT_GUI",
+      "args": ["localhost", "12345", "Garden", "ACTUATOR"]
     }
   ]
 }

@@ -7,7 +7,6 @@ import iscot.events.sensor.SensorEvent;
 import java.io.IOException;
 
 public class VentilationDecider extends DeciderBase {
-    private boolean ultimaLigada = false;
 
     public VentilationDecider(String[] args) throws IOException {
         super(args);
@@ -31,14 +30,9 @@ public class VentilationDecider extends DeciderBase {
             return;
         }
 
-        if (ligada == ultimaLigada) {
-            return;
-        }
-
         AreaVentilationOrderEvent ordem = new AreaVentilationOrderEvent(area, ligada);
 
         sendOrder(ordem);
-        ultimaLigada = ligada;
 
         System.out.println("Ordem enviada: " + ordem);
     }

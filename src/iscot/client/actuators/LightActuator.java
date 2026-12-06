@@ -17,6 +17,8 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 public class LightActuator {
+    // estado atual da lâmpada; só é usado na thread do Swing
+    private static boolean ligada = false;
 
     public static void main(String[] args) {
         final ClientArgs config;
@@ -84,6 +86,18 @@ public class LightActuator {
 
                     if (evento instanceof AreaLightingOrderEvent ordem) {
                         SwingUtilities.invokeLater(() -> {
+                            System.out.println("Ordem recebida: " + ordem);
+
+                            // se a ordem é para desligar, a intensidade não interessa
+                            boolean mesmaIntensidade = !ordem.isLigada()
+                                    || ordem.getIntensidade() == lampada.getIntensidade();
+
+                            // ordem repetida: este return só sai do invokeLater, a thread leitora continua
+                            if (ordem.isLigada() == ligada && mesmaIntensidade) {
+                                return;
+                            }
+                            ligada = ordem.isLigada();
+
                             lampada.setIntensidade(ordem.getIntensidade());
                             lampada.setLigada(ordem.isLigada());
 
@@ -94,9 +108,8 @@ public class LightActuator {
                                 descricao = "Lâmpada desligada";
 
                             estado.setText("Estado: " + descricao);
-                            historico.addElement(descricao + " - " + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
-
-                            System.out.println("Ordem recebida: " + ordem);
+                            historico.addElement(descricao + " - "
+                                    + LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss")));
                         });
                     } else {
                         System.out.println("Evento ignorado pelo atuador de luz: " + evento);
@@ -105,7 +118,8 @@ public class LightActuator {
             } catch (IOException | ClassNotFoundException e) {
                 SwingUtilities.invokeLater(() -> {
                     if (janela.isDisplayable()) {
-                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(), "Ligação perdida", JOptionPane.ERROR_MESSAGE);
+                        JOptionPane.showMessageDialog(janela, "A ligação ao servidor foi terminada: " + e.getMessage(),
+                                "Ligação perdida", JOptionPane.ERROR_MESSAGE);
                         janela.dispose();
                         System.err.println("Ligação ao servidor terminada: " + e.getMessage());
                     }

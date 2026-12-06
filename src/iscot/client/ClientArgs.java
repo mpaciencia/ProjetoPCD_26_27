@@ -62,15 +62,7 @@ public class ClientArgs {
             );
         }
 
-        final Areas area;
-        try {
-            area = Areas.valueOf(args[2].trim());
-        } catch (IllegalArgumentException e) {
-            throw new IllegalArgumentException(
-                    "Área inválida. Valores aceites: "
-                            + Arrays.toString(Areas.values())
-            );
-        }
+        final Areas area = parseArea(args[2].trim());
 
         final Type type;
         try {
@@ -93,6 +85,19 @@ public class ClientArgs {
         }
 
         return new ClientArgs(host, port, area, type);
+    }
+
+    // aceita a área em maiúsculas ou minúsculas (ex.: kitchen, Kitchen, KITCHEN)
+    private static Areas parseArea(String text) {
+        for (Areas area : Areas.values()) {
+            if (area.name().equalsIgnoreCase(text)) {
+                return area;
+            }
+        }
+        throw new IllegalArgumentException(
+                "Área inválida. Valores aceites: "
+                        + Arrays.toString(Areas.values())
+        );
     }
 
     public String getHost() {

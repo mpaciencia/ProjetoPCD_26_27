@@ -41,6 +41,18 @@ public class ACIcon extends ComponentState {
 	    return temperature;
 	}
 	
+    // uma cor por modo, para se distinguirem na janela
+    private Color corModo() {
+        switch (mode) {
+            case Aquecimento:
+                return new Color(225, 85, 30);  // laranja
+            case Ventilação:
+                return new Color(30, 160, 75);  // verde
+            default:
+                return new Color(0, 135, 220);  // azul (Frio)
+        }
+    }
+
     @Override
     protected void paintComponent(Graphics g) {
 
@@ -58,7 +70,7 @@ public class ACIcon extends ComponentState {
             g2.setColor(corEstado());
             g2.fillOval(cx - 22, cy - 22, 44, 44);
         } else {
-            g2.setColor(new Color(0, 135, 220));
+            g2.setColor(corModo());
             g2.setStroke(new BasicStroke(
                 4, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND
             ));
