@@ -33,7 +33,7 @@ public class EventRouter {
             subscriber.startWriter();
     }
 
-    public synchronized void unregister(String deviceId) {
+    public void unregister(String deviceId) {
         Subscriber removed;
 
         synchronized (this) {
@@ -101,6 +101,16 @@ public class EventRouter {
 
         try {
             latch.await(CONSUMPTION_TIMEOUT_MS); //espera todos escreverem evento
+
+            // se ainda ha entregas por concluir, o await terminou por timeout
+            int emFalta = 0;
+            for (Delivery delivery : deliveries) {
+                if(!delivery.isCompleted())
+                    emFalta++;
+            }
+            if(emFalta > 0){
+                System.err.println("Timeout no evento " + event.getEventId() + ": " + emFalta + "de" + deliveries.size() + " clientes não o consumiram");
+            }
         } catch (InterruptedException e) {
             // cancela oq ainda n comecou e deixa fila avançar
             System.err.println("Espera pela entrega interrompida");
@@ -215,7 +225,9 @@ public class EventRouter {
         private Event getEvent() {
             return event;
         }
-
+        private synchronized boolean isCompleted(){
+            return completed;
+        }
         private synchronized boolean start() {
             if (cancelled || completed)
                 return false;
@@ -355,7 +367,7 @@ public class EventRouter {
                 delivery.cancelIfNotStarted();
         }
 
-        private synchronized void send(Event event) throws IOException {
+        private void send(Event event) throws IOException {
             output.writeObject(event);
             output.flush();
             output.reset();
