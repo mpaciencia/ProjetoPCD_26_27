@@ -109,7 +109,7 @@ public class EventRouter {
                     emFalta++;
             }
             if(emFalta > 0){
-                System.err.println("Timeout no evento " + event.getEventId() + ": " + emFalta + "de" + deliveries.size() + " clientes não o consumiram");
+                System.err.println("Timeout no evento " + event.getEventId() + ": " + emFalta + " de " + deliveries.size() + " clientes não o consumiram");
             }
         } catch (InterruptedException e) {
             // cancela oq ainda n comecou e deixa fila avançar
