@@ -1,5 +1,7 @@
 package iscot.sync;
 
+// sincronizaçao por contador:permite esperar ate q varias tarefas
+// terminem c um limite max de espera
 public class ModifiedCountdownLatch {
     private int count;
 

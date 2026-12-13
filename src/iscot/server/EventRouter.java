@@ -12,8 +12,7 @@ import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.util.*;
 
-/* Esta classe trata de escolher os destinatários e enviar-lhes os eventos, assim a logica de encaminhamento
-fica fora da classe servidor */
+// regista cliente e encaminha os eventos recebidos pelo server aos clientes certos
 
 public class EventRouter {
     private final Map<String, Subscriber> subscribers = new HashMap<>();
