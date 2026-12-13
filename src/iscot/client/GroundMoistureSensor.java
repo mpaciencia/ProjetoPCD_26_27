@@ -11,6 +11,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 
+// cliente sensor de humidade do solo: só publica eventos, nunca recebe
 public class GroundMoistureSensor {
 
     public static void main(String[] args) {
@@ -52,6 +53,7 @@ public class GroundMoistureSensor {
         painel.setLayout(new BorderLayout());
         SensorControl sensorControl= new SensorControl( "🌱", "Humidade do Solo - "+area, "%",
                 0, 100, 1, 50,
+                // corre na thread do Swing sempre que o utilizador larga o slider
                 valor -> {
                     GroundMoistureSensorEvent evento = new GroundMoistureSensorEvent(area, valor);
 

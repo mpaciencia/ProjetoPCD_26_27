@@ -9,6 +9,8 @@ import iscot.events.sensor.SensorEvent;
 
 import java.io.IOException;
 
+// parte comum a todos os decisores: ligar ao servidor, receber leituras e enviar ordens
+// cada subclasse só define o q fazer com a leitura (handleSensorEvent)
 public abstract class DeciderBase {
     protected final Areas area;
     private final ServerConnection connection;
@@ -27,6 +29,8 @@ public abstract class DeciderBase {
         connection.sendEvent(ordem);
     }
 
+    // ciclo principal, corre na thread main (decisores nao têm janela)
+    // termina qd a ligação ao servidor fecha
     public final void start() {
         try {
             while(true) {

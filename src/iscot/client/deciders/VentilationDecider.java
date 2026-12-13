@@ -6,6 +6,7 @@ import iscot.events.sensor.SensorEvent;
 
 import java.io.IOException;
 
+// humidade do ar -> ordem de ventilação: acima de 70 liga, ate 60 desliga
 public class VentilationDecider extends DeciderBase {
 
     public VentilationDecider(String[] args) throws IOException {
@@ -14,6 +15,7 @@ public class VentilationDecider extends DeciderBase {
 
     @Override
     protected void handleSensorEvent(SensorEvent evento) throws IOException {
+        // o servidor envia todas as leituras da area, aqui ficamos só com as que interessam
         if (!(evento instanceof HumiditySensorEvent humidade)) {
             System.out.println("Evento ignorado pelo decisor de ventilação: " + evento);
             return;
@@ -40,6 +42,7 @@ public class VentilationDecider extends DeciderBase {
     public static void main(String[] args) {
         try {
             new VentilationDecider(args).start();
+        // argumentos invalidos: o erro ja foi mostrado no ClientArgs
         } catch (IllegalArgumentException e) {
         } catch (IOException e) {
             System.err.println("Erro ao ligar ou registar o decisor: " + e.getMessage());

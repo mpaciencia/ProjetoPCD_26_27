@@ -11,6 +11,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 
+// cliente sensor de luminosidade: só publica eventos, nunca recebe
 public class LightSensor {
 
     public static void main(String[] args) {
@@ -52,6 +53,7 @@ public class LightSensor {
 
         SensorControl sensorControl= new SensorControl( "☀", "Luminosidade - "+area, "%",
                 0, 100, 1, 50,
+                // corre na thread do Swing sempre que o utilizador larga o slider
                 valor -> {
                     LightSensorEvent evento = new LightSensorEvent(area, valor);
                     try {

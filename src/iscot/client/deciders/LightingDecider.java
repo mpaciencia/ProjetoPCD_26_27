@@ -6,6 +6,7 @@ import iscot.events.sensor.LightSensorEvent;
 
 import java.io.IOException;
 
+// luminosidade -> ordem de luz: abaixo de 30 liga a 80%, a partir de 50 desliga
 public class LightingDecider extends DeciderBase {
 
     public LightingDecider(String[] args) throws IOException {
@@ -14,6 +15,7 @@ public class LightingDecider extends DeciderBase {
 
     @Override
     protected void handleSensorEvent(SensorEvent evento) throws IOException {
+        // o servidor envia todas as leituras da area, aqui ficamos só com as que interessam
         if (!(evento instanceof LightSensorEvent luz)) {
             System.out.println("Evento ignorado pelo decisor de iluminação: " + evento);
             return;
@@ -43,6 +45,7 @@ public class LightingDecider extends DeciderBase {
     public static void main(String[] args) {
         try {
             new LightingDecider(args).start();
+        // argumentos invalidos: o erro ja foi mostrado no ClientArgs
         } catch (IllegalArgumentException e) {
         } catch (IOException e) {
             System.err.println("Erro ao ligar ou registar o decisor: " + e.getMessage());

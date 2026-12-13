@@ -10,6 +10,7 @@ import javax.swing.JSlider;
 import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
+// slider usado por todos os sensores; avisa o sensor atraves do atualizador qd o valor muda
 public class SensorControl extends JPanel {
 
     private final JSlider slider;
@@ -102,6 +103,7 @@ public class SensorControl extends JPanel {
         );
     }
 
+    // o slider só trabalha com inteiros, aqui converte-se a posição no valor real
     public double getValor() {
         return minimo + slider.getValue() * passo;
     }
