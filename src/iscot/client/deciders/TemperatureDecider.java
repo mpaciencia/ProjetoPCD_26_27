@@ -7,6 +7,7 @@ import iscot.events.sensor.TemperatureSensorEvent;
 
 import java.io.IOException;
 
+// temperatura -> ordem p o AC (frio, aquecimento ou desligado)
 public class TemperatureDecider extends DeciderBase {
     // último modo decidido; serve para continuar até à temperatura alvo, não para evitar ordens repetidas
     private AirConditioningMode modoAtual = AirConditioningMode.Desligado;
@@ -17,6 +18,7 @@ public class TemperatureDecider extends DeciderBase {
 
     @Override
     protected void handleSensorEvent(SensorEvent evento) throws IOException {
+        // o servidor envia todas as leituras da area, aqui ficamos só com as que interessam
         if (!(evento instanceof TemperatureSensorEvent temperaturaEvento)) {
             System.out.println("Evento ignorado pelo decisor de temperatura: " + evento);
             return;
@@ -51,6 +53,7 @@ public class TemperatureDecider extends DeciderBase {
     public static void main(String[] args) {
         try {
             new TemperatureDecider(args).start();
+        // argumentos invalidos: o erro ja foi mostrado no ClientArgs
         } catch (IllegalArgumentException e) {
         } catch (IOException e) {
             System.err.println("Erro ao ligar ou registar o decisor: " + e.getMessage());

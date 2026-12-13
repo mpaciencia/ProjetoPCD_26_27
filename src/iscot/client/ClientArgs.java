@@ -7,6 +7,7 @@ import iscot.enums.Areas;
 import iscot.enums.Type;
 import iscot.events.RegistrationEvent;
 
+// lê e valida os argumentos dos clientes: IP PORT AREA TIPO
 public class ClientArgs {
     private final String host;
     private final int port;
@@ -20,6 +21,7 @@ public class ClientArgs {
         this.type = type;
     }
 
+    // mostra o erro e o modo de uso, e lança exceção p o main do cliente terminar
     public static ClientArgs parseOrExit(String[] args, Type expectedType) {
         try {
             return parse(args, expectedType);
@@ -77,6 +79,7 @@ public class ClientArgs {
             throw new IllegalArgumentException("O tipo DWC não é aceite.");
         }
 
+        // ex: nao deixa arrancar um sensor com o tipo ACTUATOR
         if (type != expectedType) {
             throw new IllegalArgumentException(
                     "Esta aplicação exige o tipo " + expectedType

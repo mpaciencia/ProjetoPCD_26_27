@@ -16,12 +16,17 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 
+// servidor central: aceita ligações e cria uma thread por cliente
+// cada thread regista o seu cliente, recebe os eventos dele e passa-os ao EventRouter
+// o envio aos clientes nao é feito aqui, é feito pelas threads escritoras do EventRouter
 public class IscoTServer {
     private static final int DEFAULT_PORT = 12345;
+    // quem se liga e nao envia o registo em 10s é desligado
     private static final int REGISTRATION_TIMEOUT_MS = 10_000;
 
     private final EventRouter eventRouter = new EventRouter();
 
+    // contadores partilhados pelas threads dos clientes, só usados em metodos synchronized
     private int nextDeviceNumber = 0;
     private long nextEventNumber = 0;
 
@@ -72,7 +77,7 @@ public class IscoTServer {
                         "iscot-client-" + socket.getRemoteSocketAddress()
                 );
                 // inicia uma nova thread que executa handleClient, assim a thread principal 
-                // volta ao ciclo e chama outra vez accpet -> o servidor pode aceitar outros clientes
+                // volta ao ciclo e chama outra vez accept -> o servidor pode aceitar outros clientes
                 // enquanto a thread do primeiro cliente espera por dados
                 clienThread.start();
             }
@@ -81,16 +86,14 @@ public class IscoTServer {
         }
     }
 
+    // corre na thread dedicada ao cliente, desde o registo ate a ligação fechar
     public void handleClient(Socket socket){
         String deviceId = null;
 
+        // o socket é fechado sozinho no fim do try
         try(socket) {
             socket.setSoTimeout(REGISTRATION_TIMEOUT_MS);
-            /*
-            * Esta ordem tem de coincidir com a do cliente:
-            * criar ObjectOutputStream e fazer flush antes de criar
-            * ObjectInputStream. 
-            */
+ 
             ObjectOutputStream output = new ObjectOutputStream(socket.getOutputStream());
             output.flush();
 
@@ -120,6 +123,8 @@ public class IscoTServer {
 
             sendResponse(output, new RegistrationResponse(true, deviceId, "Registo aceite."));
 
+            // só depois de enviar a resposta: a partir daqui quem escreve no output é a
+            // escritora do router, assim nunca ha duas threads a escrever no mesmo stream
             eventRouter.register(
                     deviceId,
                     registration.getType(),
@@ -188,6 +193,7 @@ public class IscoTServer {
                 || type == Type.ACTUATOR;
     }
 
+    // um cliente só pode publicar eventos da sua area e do seu tipo (sensor -> leituras, decisor -> ordens)
     private boolean isValidClientEvent(Type clientType, Areas clientArea, Event event){
         if(!clientArea.equals(event.getArea())){
             return false;
@@ -205,6 +211,7 @@ public class IscoTServer {
         return false;
     }
 
+    // synchronized para dois clientes ao mesmo tempo nao receberem o mesmo id
     private synchronized long assignNextEventId(Event event){
         long eventId = nextEventNumber;
         nextEventNumber++;
@@ -213,6 +220,7 @@ public class IscoTServer {
         return eventId;
     }
 
+    // cria um id unico no sistema, ex: SENSOR-1, DECIDER-2
     private synchronized String registerClient(RegistrationEvent registration) {
         nextDeviceNumber++;
         return registration.getType() + "-" + nextDeviceNumber;

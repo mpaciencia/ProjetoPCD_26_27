@@ -2,6 +2,7 @@ package iscot.protocol;
 
 import java.io.Serializable;
 
+// resposta do servidor ao registo: se aceitou, o id atribuido e uma mensagem (motivo, se recusou)
 public class RegistrationResponse implements Serializable {
 
     private static final long serialVersionUID = 1L;

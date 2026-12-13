@@ -6,6 +6,8 @@ import java.util.Objects;
 import iscot.enums.Areas;
 import iscot.enums.Type;
 
+// classe de topo de todos os eventos. Serializable p poder ir nos canais de objetos
+// o type e a area dizem ao servidor em que fila o evento entra
 public abstract class Event implements Serializable {
     
     private static final long serialVersionUID = 1L;

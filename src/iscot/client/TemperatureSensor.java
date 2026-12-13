@@ -12,6 +12,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
 
+// cliente sensor de temperatura: só publica eventos, nunca recebe
 public class TemperatureSensor {
 
     public static void main(String[] args) {
@@ -53,6 +54,7 @@ public class TemperatureSensor {
         painel.setLayout(new BorderLayout());
         SensorControl sensorControl= new SensorControl( "🌡", "Temperatura - "+area, "°C",
                 16, 30, 1, 22,
+                // corre na thread do Swing sempre que o utilizador larga o slider
                 valor -> {
                     TemperatureSensorEvent evento = new TemperatureSensorEvent(area, valor);
                     try {

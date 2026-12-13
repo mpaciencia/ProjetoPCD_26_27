@@ -13,6 +13,7 @@ import iscot.enums.Type;
 import iscot.events.sensor.HumiditySensorEvent;
 
 
+// cliente sensor de humidade do ar: só publica eventos, nunca recebe
 public class HumiditySensor {
 
 	/**
@@ -66,6 +67,7 @@ public class HumiditySensor {
 		painel.setLayout(new BorderLayout());
 		SensorControl sensorControl = new SensorControl("💧", "Humidade - " + area, "%",
 				0, 100, 1, 50,
+				// corre na thread do Swing sempre que o utilizador larga o slider
 				valor -> {
 					HumiditySensorEvent evento = new HumiditySensorEvent(area, valor);
 					try {

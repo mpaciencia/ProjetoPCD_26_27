@@ -3,6 +3,7 @@ package iscot.client.gui;
 import java.awt.*;
 import javax.swing.*;
 
+// base dos icones dos atuadores: guarda se está ativo e redesenha qd muda
 public abstract class ComponentState extends JPanel {
 
     private boolean ativo;
@@ -17,6 +18,7 @@ public abstract class ComponentState extends JPanel {
     }
 
     public final void setAtivo(boolean ativo) {
+        // muda o estado sempre na thread do Swing, seja qual for a thread que chamou
         SwingUtilities.invokeLater(() -> {
             this.ativo = ativo;
             repaint();
